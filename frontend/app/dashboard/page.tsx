@@ -12,9 +12,10 @@ import { AgeBandChart } from "@/components/chrono/charts/age-band-chart";
 import { NumberTicker } from "@/components/magicui/number-ticker";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { AnimatedList } from "@/components/magicui/animated-list";
-import { mockUser } from "@/lib/mock-data";
 import { platformMetrics, recentNotifications } from "@/lib/dashboard-data";
 import { useAppState } from "@/lib/app-context";
+import { useAuth } from "@/lib/context/auth-context";
+import { ageToAgeBand } from "@/lib/types";
 import {
   Grid3X3,
   Unlink,
@@ -39,7 +40,7 @@ const fadeUp = {
   }),
 };
 
-/* ── Notification Item ── */
+/* -- Notification Item -- */
 function NotificationItem({
   name,
   description,
@@ -67,7 +68,7 @@ function NotificationItem({
   );
 }
 
-/* ── Stats Card ── */
+/* -- Stats Card -- */
 function StatCard({
   title,
   value,
@@ -136,10 +137,12 @@ function StatCard({
 }
 
 export default function OverviewPage() {
-  const { apps, activities, toggleAppStatus } = useAppState();
+  const { serviceTokens } = useAppState();
+  const { user } = useAuth();
 
-  const activeCount = apps.filter((a) => a.status === "ACTIVE").length;
-  const revokedCount = apps.filter((a) => a.status === "REVOKED").length;
+  const activeCount = serviceTokens.length;
+  const ageBand = user ? ageToAgeBand(user.age) : null;
+  const isVerified = ageBand !== null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -153,20 +156,32 @@ export default function OverviewPage() {
       >
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Good morning, {mockUser.name.split(" ")[0]}
+            Good morning, {user?.username || "User"}
           </h1>
           <p className="text-muted-foreground">
-            Your verification is active and up to date.
+            {isVerified
+              ? "Your verification is active and up to date."
+              : "Complete verification to start connecting apps."}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Verified
-          </Badge>
-          <Badge variant="secondary" className="font-mono text-xs">
-            {mockUser.verificationId}
-          </Badge>
+          {isVerified ? (
+            <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Verified
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="gap-1.5 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              Not Verified
+            </Badge>
+          )}
+          {user?.id_verified && (
+            <Badge variant="secondary" className="text-xs">ID Verified</Badge>
+          )}
+          {user?.face_verified && (
+            <Badge variant="secondary" className="text-xs">Face Verified</Badge>
+          )}
         </div>
       </motion.div>
 
@@ -185,7 +200,7 @@ export default function OverviewPage() {
         />
         <StatCard
           title="Revoked This Month"
-          value={revokedCount}
+          value={0}
           icon={Unlink}
           iconColor="text-red-500"
           iconBg="bg-red-500/10"
@@ -223,19 +238,21 @@ export default function OverviewPage() {
         custom={5}
       >
         <VerificationStatusCard
-          ageBand={mockUser.ageBand}
-          lastVerified={mockUser.lastVerified}
+          ageBand={ageBand}
+          lastVerified={isVerified ? new Date().toISOString() : undefined}
+          idVerified={user?.id_verified}
+          faceVerified={user?.face_verified}
+          age={user?.age}
         />
         <Card>
           <CardContent className="pt-6">
-            <AgeBandBar currentBand={mockUser.ageBand} />
+            <AgeBandBar currentBand={ageBand || "18_21"} />
           </CardContent>
         </Card>
       </motion.div>
 
       {/* Charts Row */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Verification Trend — takes 2 cols */}
         <motion.div
           className="lg:col-span-2"
           initial="hidden"
@@ -268,7 +285,6 @@ export default function OverviewPage() {
           </Card>
         </motion.div>
 
-        {/* Age Band Distribution */}
         <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={7}>
           <Card className="h-full">
             <CardHeader className="pb-2">
@@ -286,7 +302,6 @@ export default function OverviewPage() {
 
       {/* Activity Chart + Notifications */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Weekly Activity Chart */}
         <motion.div
           className="lg:col-span-2"
           initial="hidden"
@@ -323,7 +338,6 @@ export default function OverviewPage() {
           </Card>
         </motion.div>
 
-        {/* Recent Notifications — Animated List */}
         <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={9}>
           <Card className="h-full">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -365,7 +379,7 @@ export default function OverviewPage() {
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <ConnectedAppsTable apps={apps} onToggle={toggleAppStatus} compact />
+        <ConnectedAppsTable tokens={serviceTokens} compact />
       </motion.div>
     </div>
   );

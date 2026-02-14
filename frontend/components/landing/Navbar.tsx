@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import Logo from "./Logo";
+import { useAuth } from "@/lib/context/auth-context";
 
 const navLinks = ["Features", "How It Works", "About"];
 
@@ -11,6 +12,7 @@ const Navbar: React.FC = () => {
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { scrollY } = useScroll();
+  const { isAuthenticated } = useAuth();
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     const previous = scrollY.getPrevious() ?? 0;
@@ -92,18 +94,29 @@ const Navbar: React.FC = () => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
           >
-            <Link
-              href="/dashboard"
-              className="hidden sm:inline-flex text-sm font-medium text-neutral-600 hover:text-neutral-900 transition-colors"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/dashboard"
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-neutral-900 text-white hover:bg-neutral-800 transition-colors"
-            >
-              Start for free
-            </Link>
+            {isAuthenticated ? (
+              <Link
+                href="/dashboard"
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-neutral-900 text-white hover:bg-neutral-800 transition-colors"
+              >
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="hidden sm:inline-flex text-sm font-medium text-neutral-600 hover:text-neutral-900 transition-colors"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-neutral-900 text-white hover:bg-neutral-800 transition-colors"
+                >
+                  Start for free
+                </Link>
+              </>
+            )}
           </motion.div>
         </div>
       </motion.nav>

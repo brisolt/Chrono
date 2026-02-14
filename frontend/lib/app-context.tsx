@@ -1,48 +1,74 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, ReactNode } from "react";
-import { ConnectedApp, ActivityEntry } from "./types";
-import { mockApps, mockActivities } from "./mock-data";
+import { createContext, useContext, useCallback, ReactNode } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ServiceToken } from "./types";
+import { listServiceTokens, revokeServiceToken } from "./api/account";
+import { useAuth } from "./context/auth-context";
+import { toast } from "sonner";
 
 interface AppState {
-  apps: ConnectedApp[];
-  activities: ActivityEntry[];
-  toggleAppStatus: (appId: string) => void;
+  serviceTokens: ServiceToken[];
+  isLoadingTokens: boolean;
+  revokeApp: (servicetoken: string) => void;
+  refetchTokens: () => void;
 }
 
 const AppContext = createContext<AppState | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [apps, setApps] = useState<ConnectedApp[]>(mockApps);
-  const [activities, setActivities] = useState<ActivityEntry[]>(mockActivities);
+  const queryClient = useQueryClient();
+  const { isAuthenticated } = useAuth();
 
-  const toggleAppStatus = useCallback(
-    (appId: string) => {
-      setApps((prev) =>
-        prev.map((app) => {
-          if (app.id !== appId) return app;
-          const newStatus = app.status === "ACTIVE" ? "REVOKED" : "ACTIVE";
-          const newActivity: ActivityEntry = {
-            id: `act_${Date.now()}`,
-            type: newStatus === "ACTIVE" ? "LINKED" : "REVOKED",
-            appName: app.name,
-            ageBand: newStatus === "ACTIVE" ? app.ageBandAccess === "ALL_BANDS" ? "18_21" : app.ageBandAccess : undefined,
-            description:
-              newStatus === "ACTIVE"
-                ? `You granted ${app.name} access to your age band.`
-                : `You revoked access for ${app.name}.`,
-            timestamp: new Date().toISOString(),
-          };
-          setActivities((prevActs) => [newActivity, ...prevActs]);
-          return { ...app, status: newStatus };
-        })
-      );
+  const { data, isLoading: isLoadingTokens, refetch: refetchTokens } = useQuery({
+    queryKey: ["serviceTokens"],
+    queryFn: async () => {
+      const result = await listServiceTokens();
+      return (result.tokens || []) as ServiceToken[];
     },
-    []
+    enabled: isAuthenticated,
+  });
+
+  const serviceTokens = data || [];
+
+  const revokeMutation = useMutation({
+    mutationFn: revokeServiceToken,
+    onMutate: async (tokenToRevoke) => {
+      await queryClient.cancelQueries({ queryKey: ["serviceTokens"] });
+      const previous = queryClient.getQueryData<ServiceToken[]>(["serviceTokens"]);
+      queryClient.setQueryData<ServiceToken[]>(["serviceTokens"], (old) =>
+        (old || []).filter((t) => t.token !== tokenToRevoke)
+      );
+      return { previous };
+    },
+    onError: (_err, _token, context) => {
+      queryClient.setQueryData(["serviceTokens"], context?.previous);
+      toast.error("Failed to revoke access");
+    },
+    onSuccess: () => {
+      toast.success("Access revoked successfully");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["serviceTokens"] });
+    },
+  });
+
+  const revokeApp = useCallback(
+    (servicetoken: string) => {
+      revokeMutation.mutate(servicetoken);
+    },
+    [revokeMutation]
   );
 
   return (
-    <AppContext.Provider value={{ apps, activities, toggleAppStatus }}>
+    <AppContext.Provider
+      value={{
+        serviceTokens,
+        isLoadingTokens,
+        revokeApp,
+        refetchTokens: () => refetchTokens(),
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

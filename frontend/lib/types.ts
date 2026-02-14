@@ -53,3 +53,50 @@ export interface User {
   lastVerified: string;
   avatarUrl?: string;
 }
+
+// ── Backend API types ──
+
+export interface AuthResponse {
+  success: boolean;
+  token?: string;
+}
+
+export interface AccountData {
+  username: string;
+  id_verified: boolean;
+  face_verified: boolean;
+  age: number;
+}
+
+export interface ServiceToken {
+  token: string;
+  namespace: string;
+  created_at: string;
+  allowed_fields: string[];
+}
+
+export interface ServiceTokenListResponse {
+  tokens: ServiceToken[];
+  success: boolean;
+}
+
+// ── Namespace metadata ──
+
+export const NAMESPACE_MAP: Record<string, { label: string; icon: string; color: string; description: string }> = {
+  google: { label: "Google", icon: "G", color: "bg-blue-600", description: "Google account integration" },
+  roblox: { label: "Roblox", icon: "R", color: "bg-red-500", description: "Roblox gaming platform" },
+  discord: { label: "Discord", icon: "D", color: "bg-indigo-600", description: "Discord communication platform" },
+  slack: { label: "Slack", icon: "S", color: "bg-emerald-600", description: "Slack workspace integration" },
+  github: { label: "GitHub", icon: "GH", color: "bg-gray-800", description: "GitHub developer platform" },
+};
+
+// ── Utility functions ──
+
+export function ageToAgeBand(age: number): AgeBand | null {
+  if (age < 0) return null;
+  if (age < 13) return "UNDER_13";
+  if (age < 18) return "13_17";
+  if (age < 22) return "18_21";
+  if (age < 40) return "21_35";
+  return "40_PLUS";
+}

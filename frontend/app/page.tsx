@@ -78,7 +78,7 @@ function CTASection() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <Link
-              href="/dashboard"
+              href="/register"
               className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-semibold text-base text-white bg-neutral-900 hover:bg-neutral-800 transition-colors"
             >
               Start verifying for free

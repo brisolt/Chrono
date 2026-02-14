@@ -2,11 +2,9 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ActivityTimeline } from "@/components/chrono/activity-timeline";
-import { useAppState } from "@/lib/app-context";
+import { mockActivities } from "@/lib/mock-data";
 
 export default function ActivityPage() {
-  const { activities } = useAppState();
-
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
@@ -21,7 +19,7 @@ export default function ActivityPage() {
           <CardTitle className="text-base">All Activity</CardTitle>
         </CardHeader>
         <CardContent>
-          <ActivityTimeline activities={activities} />
+          <ActivityTimeline activities={mockActivities} />
         </CardContent>
       </Card>
     </div>

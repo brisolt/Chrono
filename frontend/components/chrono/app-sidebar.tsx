@@ -11,11 +11,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Grid3X3, Activity, Settings, LogOut } from "lucide-react";
+import { LayoutDashboard, Grid3X3, Activity, Settings, LogOut, ShieldCheck, Plus } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/landing/Logo";
+import { useAuth } from "@/lib/context/auth-context";
 
 const navItems = [
   {
@@ -27,6 +28,16 @@ const navItems = [
     title: "Connected Apps",
     href: "/dashboard/apps",
     icon: Grid3X3,
+  },
+  {
+    title: "Connect New App",
+    href: "/dashboard/connect",
+    icon: Plus,
+  },
+  {
+    title: "Verify Identity",
+    href: "/dashboard/verify",
+    icon: ShieldCheck,
   },
   {
     title: "Activity",
@@ -42,6 +53,13 @@ const navItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { logout, user } = useAuth();
+
+  const handleSignOut = () => {
+    logout();
+    router.push("/");
+  };
 
   return (
     <Sidebar>
@@ -50,6 +68,11 @@ export function AppSidebar() {
           <Logo size={32} />
           <span className="text-lg font-bold tracking-tight">Chrono</span>
         </Link>
+        {user && (
+          <p className="mt-1 text-xs text-muted-foreground truncate">
+            {user.username}
+          </p>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -86,13 +109,13 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link
-                href="/"
-                className="text-muted-foreground hover:text-foreground"
+              <button
+                onClick={handleSignOut}
+                className="flex w-full items-center gap-2 text-muted-foreground hover:text-foreground"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Sign Out</span>
-              </Link>
+              </button>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

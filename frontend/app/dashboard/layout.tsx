@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/chrono/app-sidebar";
 import { TopNav } from "@/components/chrono/top-nav";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppProvider } from "@/lib/app-context";
+import { AuthGuard } from "@/lib/guards/auth-guard";
 
 export default function DashboardLayout({
   children,
@@ -12,16 +13,18 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ThemeProvider>
-      <AppProvider>
-        <SidebarProvider>
-          <AppSidebar />
-          <SidebarInset>
-            <TopNav />
-            <main className="flex-1 overflow-auto p-6">{children}</main>
-          </SidebarInset>
-        </SidebarProvider>
-      </AppProvider>
-    </ThemeProvider>
+    <AuthGuard>
+      <ThemeProvider>
+        <AppProvider>
+          <SidebarProvider>
+            <AppSidebar />
+            <SidebarInset>
+              <TopNav />
+              <main className="flex-1 overflow-auto p-6">{children}</main>
+            </SidebarInset>
+          </SidebarProvider>
+        </AppProvider>
+      </ThemeProvider>
+    </AuthGuard>
   );
 }
