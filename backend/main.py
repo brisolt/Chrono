@@ -1,82 +1,134 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+import bcrypt
+import json
 import os
-from dotenv import load_dotenv
+from datetime import datetime, timedelta
+from typing import Optional
 
-load_dotenv()
+import jwt
+from fastapi import FastAPI, Form, File, UploadFile, HTTPException, Depends
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
-app = FastAPI(
-    title="PatriotHacks API",
-    description="FastAPI Backend for PatriotHacks Project",
-    version="1.0.0",
-)
+import sync
 
-# Configure CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app = FastAPI()
 
+# Configuration
+SECRET_KEY = "your-secret-key"  # In production, use an environment variable
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+USERS_FILE = "users.json"
 
-class HealthResponse(BaseModel):
-    message: str
-    status: str
+# Models
+class UserRegister(BaseModel):
+    user: str
+    password: str
 
+class UserLogin(BaseModel):
+    user: str
+    password: str
 
-class ItemCreate(BaseModel):
-    name: str
-    description: str
+class TokenRequest(BaseModel):
+    token: str
 
+# Helpers
+def load_users():
+    if not os.path.exists(USERS_FILE):
+        return {}
+    with open(USERS_FILE, "r") as f:
+        return json.load(f)
 
-class Item(ItemCreate):
-    id: int
+def save_users(users):
+    with open(USERS_FILE, "w") as f:
+        json.dump(users, f, indent=4)
 
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=15)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
 
-# In-memory storage for demo purposes
-items_db = []
-
+def verify_token(token: str):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to PatriotHacks API"}
+    return {"message": "Hello World"}
 
+@app.post("/register")
+async def register(user_data: UserRegister):
+    users = load_users()
+    if user_data.user in users:
+        raise HTTPException(status_code=400, detail="User already exists")
+    
+    # bcrypt expects bytes
+    password_bytes = user_data.password.encode('utf-8')
+    salt = bcrypt.gensalt()
+    hashed_password = bcrypt.hashpw(password_bytes, salt)
+    
+    users[user_data.user] = {"password": hashed_password.decode('utf-8')}
+    save_users(users)
+    return {"success": True}
 
-@app.get("/api/health", response_model=HealthResponse)
-def health_check():
-    return {
-        "message": "Backend is running!",
-        "status": "healthy"
-    }
-
-
-@app.get("/api/items", response_model=list[Item])
-def get_items():
-    return items_db
-
-
-@app.post("/api/items", response_model=Item)
-def create_item(item: ItemCreate):
-    new_item = Item(
-        id=len(items_db) + 1,
-        name=item.name,
-        description=item.description
+@app.post("/login")
+async def login(user_data: UserLogin):
+    users = load_users()
+    user = users.get(user_data.user)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    stored_password = user["password"].encode('utf-8')
+    provided_password = user_data.password.encode('utf-8')
+    
+    if not bcrypt.checkpw(provided_password, stored_password):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    access_token = create_access_token(
+        data={"sub": user_data.user},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    items_db.append(new_item)
-    return new_item
+    return {"success": True, "token": access_token}
 
+@app.post("/generate-service-token")
+async def generate_service_token(request: TokenRequest):
+    # Verify the provided JWT token
+    payload = verify_token(request.token)
+    # Generate a new service token (could have different permissions/expiry)
+    service_token = create_access_token(
+        data={"sub": payload["sub"], "type": "service"},
+        expires_delta=timedelta(hours=24)
+    )
+    return {"success": True, "token": service_token}
 
-@app.get("/api/items/{item_id}", response_model=Item)
-def get_item(item_id: int):
-    for item in items_db:
-        if item.id == item_id:
-            return item
-    return {"error": "Item not found"}
+@app.put("/sync-id/id-card")
+async def sync_id_card(
+    token: str = Form(...),
+    id_number: str = Form(None),
+    name: str = Form(None),
+    file: UploadFile = File(None)
+):
+    verify_token(token)
+    # Collect all other form data
+    data = {"id_number": id_number, "name": name}
+    result = sync.process_id_card(token, data, file)
+    return result
 
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+@app.put("/sync-id/face")
+async def sync_face(
+    token: str = Form(...),
+    face_encoding: str = Form(None),
+    file: UploadFile = File(None)
+):
+    verify_token(token)
+    # Collect all other form data
+    data = {"face_encoding": face_encoding}
+    result = sync.process_face(token, data, file)
+    return result
