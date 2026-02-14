@@ -93,7 +93,10 @@ async def register(user_data: UserRegister):
     
     # Insert into account_data collection
     account_col.insert_one({
-        "username": user_data.username
+        "username": user_data.username,
+        "id_verified": False,
+        "face_verified": False,
+        "age": -1
     })
     
     return {"success": True}
