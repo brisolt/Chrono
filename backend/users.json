@@ -1,5 +1,8 @@
 {
     "testuser": {
         "password": "$2b$12$4iRqKgTZosgPxkCBzdlatuYPtcTpvsomwCx4N5ADe3Ed3Tg8KvcyC"
+    },
+    "jepstein400": {
+        "password": "$2b$12$1CXH5QBN864A.ilvrfhKFesHziw.kzLqCuTAqRLrjPckVAVdFRjki"
     }
 }
