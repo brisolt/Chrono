@@ -1,14 +1,139 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { VerificationStatusCard } from "@/components/chrono/verification-status-card";
 import { AgeBandBar } from "@/components/chrono/age-band-bar";
 import { ConnectedAppsTable } from "@/components/chrono/connected-apps-table";
-import { ActivityTimeline } from "@/components/chrono/activity-timeline";
 import { PrivacyControlsCard } from "@/components/chrono/privacy-controls-card";
+import { VerificationTrendChart } from "@/components/chrono/charts/verification-trend-chart";
+import { WeeklyActivityChart } from "@/components/chrono/charts/weekly-activity-chart";
+import { AgeBandChart } from "@/components/chrono/charts/age-band-chart";
+import { NumberTicker } from "@/components/magicui/number-ticker";
+import { BorderBeam } from "@/components/magicui/border-beam";
+import { AnimatedList } from "@/components/magicui/animated-list";
 import { mockUser } from "@/lib/mock-data";
+import { platformMetrics, recentNotifications } from "@/lib/dashboard-data";
 import { useAppState } from "@/lib/app-context";
-import { Grid3X3, Unlink, Clock } from "lucide-react";
+import {
+  Grid3X3,
+  Unlink,
+  Clock,
+  ShieldCheck,
+  TrendingUp,
+  TrendingDown,
+  Activity,
+  Bell,
+  ArrowUpRight,
+  Zap,
+} from "lucide-react";
+import { motion } from "framer-motion";
+import Link from "next/link";
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 16 },
+  visible: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { delay: i * 0.08, duration: 0.4, ease: "easeOut" as const },
+  }),
+};
+
+/* ── Notification Item ── */
+function NotificationItem({
+  name,
+  description,
+  icon,
+  color,
+}: {
+  name: string;
+  description: string;
+  icon: string;
+  color: string;
+}) {
+  return (
+    <figure className="relative flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border/50 bg-card p-3 transition-all hover:bg-accent/50">
+      <div
+        className="flex h-9 w-9 items-center justify-center rounded-xl text-base"
+        style={{ backgroundColor: `${color}15` }}
+      >
+        {icon}
+      </div>
+      <div className="flex-1 overflow-hidden">
+        <p className="text-sm font-medium truncate">{name}</p>
+        <p className="text-xs text-muted-foreground truncate">{description}</p>
+      </div>
+    </figure>
+  );
+}
+
+/* ── Stats Card ── */
+function StatCard({
+  title,
+  value,
+  suffix,
+  icon: Icon,
+  iconColor,
+  iconBg,
+  trend,
+  trendLabel,
+  featured,
+  delay,
+}: {
+  title: string;
+  value: number;
+  suffix?: string;
+  icon: React.ElementType;
+  iconColor: string;
+  iconBg: string;
+  trend?: "up" | "down";
+  trendLabel?: string;
+  featured?: boolean;
+  delay: number;
+}) {
+  return (
+    <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={delay}>
+      <Card className="relative overflow-hidden transition-all hover:shadow-md">
+        {featured && (
+          <BorderBeam
+            size={250}
+            duration={12}
+            colorFrom="hsl(230, 80%, 56%)"
+            colorTo="hsl(263, 70%, 50%)"
+          />
+        )}
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between">
+            <div className={`rounded-lg p-2.5 ${iconBg}`}>
+              <Icon className={`h-5 w-5 ${iconColor}`} />
+            </div>
+            {trend && (
+              <div
+                className={`flex items-center gap-1 text-xs font-medium ${
+                  trend === "up" ? "text-emerald-600" : "text-red-500"
+                }`}
+              >
+                {trend === "up" ? (
+                  <TrendingUp className="h-3.5 w-3.5" />
+                ) : (
+                  <TrendingDown className="h-3.5 w-3.5" />
+                )}
+                {trendLabel}
+              </div>
+            )}
+          </div>
+          <div className="mt-3">
+            <p className="text-2xl font-bold">
+              <NumberTicker value={value} />
+              {suffix && <span className="text-lg text-muted-foreground">{suffix}</span>}
+            </p>
+            <p className="text-sm text-muted-foreground">{title}</p>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
 
 export default function OverviewPage() {
   const { apps, activities, toggleAppStatus } = useAppState();
@@ -16,31 +141,87 @@ export default function OverviewPage() {
   const activeCount = apps.filter((a) => a.status === "ACTIVE").length;
   const revokedCount = apps.filter((a) => a.status === "REVOKED").length;
 
-  const lastConnected = apps
-    .filter((a) => a.status === "ACTIVE")
-    .sort(
-      (a, b) =>
-        new Date(b.connectedAt).getTime() - new Date(a.connectedAt).getTime()
-    )[0];
-
-  const lastConnectedLabel = lastConnected
-    ? formatRelative(lastConnected.connectedAt)
-    : "N/A";
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* Greeting */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Good morning, {mockUser.name.split(" ")[0]}
-        </h1>
-        <p className="text-muted-foreground">
-          Your verification is active and up to date.
-        </p>
+    <div className="mx-auto max-w-6xl space-y-6">
+      {/* Header */}
+      <motion.div
+        className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
+        initial="hidden"
+        animate="visible"
+        variants={fadeUp}
+        custom={0}
+      >
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Good morning, {mockUser.name.split(" ")[0]}
+          </h1>
+          <p className="text-muted-foreground">
+            Your verification is active and up to date.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Verified
+          </Badge>
+          <Badge variant="secondary" className="font-mono text-xs">
+            {mockUser.verificationId}
+          </Badge>
+        </div>
+      </motion.div>
+
+      {/* Stats Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Active Connections"
+          value={activeCount}
+          icon={Grid3X3}
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
+          trend="up"
+          trendLabel="+2 this week"
+          featured
+          delay={1}
+        />
+        <StatCard
+          title="Revoked This Month"
+          value={revokedCount}
+          icon={Unlink}
+          iconColor="text-red-500"
+          iconBg="bg-red-500/10"
+          delay={2}
+        />
+        <StatCard
+          title="Band Checks Today"
+          value={platformMetrics.bandChecksToday}
+          icon={ShieldCheck}
+          iconColor="text-emerald-600"
+          iconBg="bg-emerald-500/10"
+          trend="up"
+          trendLabel="+12%"
+          delay={3}
+        />
+        <StatCard
+          title="Avg Verification"
+          value={platformMetrics.avgVerificationTime}
+          suffix="s"
+          icon={Zap}
+          iconColor="text-amber-500"
+          iconBg="bg-amber-500/10"
+          trend="down"
+          trendLabel="-0.3s"
+          delay={4}
+        />
       </div>
 
       {/* Verification + Age Band */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <motion.div
+        className="grid gap-6 md:grid-cols-2"
+        initial="hidden"
+        animate="visible"
+        variants={fadeUp}
+        custom={5}
+      >
         <VerificationStatusCard
           ageBand={mockUser.ageBand}
           lastVerified={mockUser.lastVerified}
@@ -50,79 +231,142 @@ export default function OverviewPage() {
             <AgeBandBar currentBand={mockUser.ageBand} />
           </CardContent>
         </Card>
+      </motion.div>
+
+      {/* Charts Row */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Verification Trend — takes 2 cols */}
+        <motion.div
+          className="lg:col-span-2"
+          initial="hidden"
+          animate="visible"
+          variants={fadeUp}
+          custom={6}
+        >
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-base">Platform Growth</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Verifications & connections over 6 months
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-primary" />
+                  Verifications
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Connections
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <VerificationTrendChart />
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Age Band Distribution */}
+        <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={7}>
+          <Card className="h-full">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Age Band Distribution</CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Platform-wide user breakdown
+              </p>
+            </CardHeader>
+            <CardContent className="flex items-center justify-center pt-2">
+              <AgeBandChart />
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
 
-      {/* Quick stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-6">
-            <div className="rounded-lg bg-primary/10 p-2.5">
-              <Grid3X3 className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{activeCount}</p>
-              <p className="text-sm text-muted-foreground">Connected Apps</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-6">
-            <div className="rounded-lg bg-red-500/10 p-2.5">
-              <Unlink className="h-5 w-5 text-red-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{revokedCount}</p>
-              <p className="text-sm text-muted-foreground">Revoked This Month</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-6">
-            <div className="rounded-lg bg-blue-500/10 p-2.5">
-              <Clock className="h-5 w-5 text-blue-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{lastConnectedLabel}</p>
-              <p className="text-sm text-muted-foreground">Last Connection</p>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Activity Chart + Notifications */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Weekly Activity Chart */}
+        <motion.div
+          className="lg:col-span-2"
+          initial="hidden"
+          animate="visible"
+          variants={fadeUp}
+          custom={8}
+        >
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-base">Weekly Activity</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  App events over the past 7 days
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-primary" />
+                  Linked
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Verified
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-red-500" />
+                  Revoked
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <WeeklyActivityChart />
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Recent Notifications — Animated List */}
+        <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={9}>
+          <Card className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Bell className="h-4 w-4" />
+                  Notifications
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="relative h-[280px] overflow-hidden">
+                <AnimatedList delay={2000}>
+                  {recentNotifications.map((notification, idx) => (
+                    <NotificationItem key={idx} {...notification} />
+                  ))}
+                </AnimatedList>
+                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-card to-transparent" />
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
 
       {/* Privacy Controls */}
-      <PrivacyControlsCard />
+      <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={10}>
+        <PrivacyControlsCard />
+      </motion.div>
 
-      {/* Connected Apps Snapshot */}
-      <div>
-        <h2 className="mb-3 text-lg font-semibold">Connected Apps</h2>
-        <ConnectedAppsTable
-          apps={apps}
-          onToggle={toggleAppStatus}
-          compact
-        />
-      </div>
-
-      {/* Recent Activity */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ActivityTimeline activities={activities} limit={4} />
-        </CardContent>
-      </Card>
+      {/* Connected Apps */}
+      <motion.div initial="hidden" animate="visible" variants={fadeUp} custom={11}>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-lg font-semibold">Connected Apps</h2>
+          <Link
+            href="/dashboard/apps"
+            className="flex items-center gap-1 text-sm text-primary hover:underline"
+          >
+            View all
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <ConnectedAppsTable apps={apps} onToggle={toggleAppStatus} compact />
+      </motion.div>
     </div>
   );
-}
-
-function formatRelative(dateStr: string): string {
-  const now = new Date();
-  const then = new Date(dateStr);
-  const days = Math.floor(
-    (now.getTime() - then.getTime()) / (1000 * 60 * 60 * 24)
-  );
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days}d ago`;
-  return then.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
