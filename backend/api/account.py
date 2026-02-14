@@ -2,7 +2,7 @@ import bcrypt
 import os
 import uuid
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, List
 
 import jwt
 from fastapi import APIRouter, HTTPException
@@ -36,6 +36,7 @@ class UserTokenRequest(BaseModel):
 class ServiceTokenGenerateRequest(BaseModel):
     usertoken: str
     namespace: str
+    allowed_fields: List[str]
 
 class ServiceTokenRequest(BaseModel):
     servicetoken: str
@@ -144,6 +145,18 @@ async def get_account_details(request: TokenRequest):
     # Remove MongoDB's _id field for JSON serialization
     account_data.pop("_id", None)
     
+    # If it's a service token, apply field filtering
+    if payload.get("type") == "service" and payload.get("persistent"):
+        # Find the token document to get allowed_fields
+        service_tokens_col = get_service_tokens_collection()
+        token_doc = service_tokens_col.find_one({"token": request.token})
+        
+        if token_doc and token_doc.get("allowed_fields"):
+            allowed = set(token_doc["allowed_fields"])
+            # Filter account_data to only include allowed fields
+            filtered_data = {k: v for k, v in account_data.items() if k in allowed}
+            return filtered_data
+            
     return account_data
 
 @router.post("/service-token/generate")
@@ -181,6 +194,7 @@ async def generate_service_token(request: ServiceTokenGenerateRequest):
         "username": username,
         "token": service_token,
         "namespace": request.namespace,
+        "allowed_fields": request.allowed_fields,
         "created_at": datetime.utcnow(),
         "revoked": False
     })
