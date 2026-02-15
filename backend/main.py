@@ -18,6 +18,16 @@ load_dotenv(dotenv_path=env_path)
 
 app = FastAPI()
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows all origins
+    allow_credentials=True,
+    allow_methods=["*"],  # Allows all methods
+    allow_headers=["*"],  # Allows all headers
+)
+
 # Get environment
 ENVIRONMENT = os.getenv("ENVIRONMENT", "DEV").upper()
 

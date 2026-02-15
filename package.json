@@ -10,7 +10,14 @@
     "build:frontend": "cd frontend && npm run build",
     "start:frontend": "cd frontend && npm start"
   },
-  "keywords": ["next.js", "fastapi", "fullstack"],
+  "keywords": [
+    "next.js",
+    "fastapi",
+    "fullstack"
+  ],
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "mongodb": "^7.1.0"
+  }
 }

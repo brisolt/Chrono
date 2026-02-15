@@ -52,13 +52,6 @@ export function ConnectedAppsTable({
     return (
       <div className="rounded-lg border bg-card p-8 text-center">
         <p className="text-muted-foreground">No connected apps yet.</p>
-        <Button
-          variant="outline"
-          className="mt-3"
-          onClick={() => router.push("/dashboard/connect")}
-        >
-          Connect your first app
-        </Button>
       </div>
     );
   }
