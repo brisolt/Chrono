@@ -2,8 +2,6 @@
 
 A full-stack application with Next.js frontend and FastAPI backend.
 
-WE ARE SO WINNING!
-
 ## Project Structure
 
 ```
